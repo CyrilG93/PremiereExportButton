@@ -9,6 +9,7 @@ A powerful CEP extension for quick, customizable exports via Adobe Media Encoder
 ## Features
 
 - **One-click export** - Export the active sequence via Adobe Media Encoder
+- **Instant visual feedback** - The export button briefly turns green when the export starts, or red if it cannot start
 - **Batch export** - Select multiple sequences in the Project panel and export them all
 - **Smart detection** - Automatically uses batch mode when sequences are selected
 - **Customizable naming** - Full control over filename with tokens

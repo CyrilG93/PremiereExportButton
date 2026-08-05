@@ -3,7 +3,7 @@
  * Handles UI interactions and export logic
  *
  * @author CyrilG93
- * @version 1.2.8
+ * @version 1.2.9
  */
 
 // Global CSInterface instance
@@ -11,7 +11,7 @@ var csInterface = new CSInterface();
 
 // UPDATE SYSTEM CONSTANTS
 const GITHUB_REPO = 'CyrilG93/PremiereExportButton';
-let CURRENT_VERSION = '1.2.8';
+let CURRENT_VERSION = '1.2.9';
 
 // Storage keys
 var STORAGE_KEYS = {
@@ -36,6 +36,7 @@ const https = require('https');
 // Host Locale
 var hostLocale = 'en_US'; // Default
 var panelLayoutObserver = null;
+var exportFeedbackTimer = null;
 var CEP_THEME_COLOR_CHANGED_EVENT = 'com.adobe.csxs.events.ThemeColorChanged';
 var SPELLBOOK_PLUGIN_NAME = 'Export Button';
 var SPELLBOOK_PLUGIN_ID = 'com.cyrilg93.exportbutton.panel';
@@ -305,10 +306,6 @@ function init() {
 
     // Keep the panel usable even when Premiere resizes it aggressively.
     setupResponsivePanelLayout();
-
-    // Set initial status
-    // Set initial status
-    // setStatus('Ready'); // Removed as requested
 
     // Log init
     debugLog('Extension initialized', 'info');
@@ -776,7 +773,8 @@ function saveSettings() {
     // Re-apply the debug log preference without fighting the responsive layout CSS.
     syncDebugPanelVisibility();
 
-    setStatus('Settings saved', 'success');
+    // Keep confirmation in the debug log so saving settings does not flash the export control.
+    debugLog('Settings saved', 'success');
     closeSettingsModal();
 }
 
@@ -1073,7 +1071,6 @@ function getSystemInfo() {
  * Note: Premiere Direct export mode skips batch (not compatible)
  */
 function handleExport() {
-    setStatus('Checking...', 'warning');
     debugLog('Export button clicked', 'info');
 
     // Check if Premiere Direct export is enabled
@@ -1116,7 +1113,6 @@ function handleExport() {
             if (selectionInfo.success && selectionInfo.count > 1) {
                 // Batch export mode! Only when MULTIPLE sequences are selected
                 debugLog('Batch export: ' + selectionInfo.count + ' sequences selected', 'success');
-                setStatus('Batch: ' + selectionInfo.count + ' sequences', 'warning');
                 handleBatchExport(selectionInfo.sequences);
             } else {
                 // No selection or failed - fall back to active sequence
@@ -1151,14 +1147,23 @@ function handleBatchExport(sequences) {
             // All done - start the batch
             debugLog('All sequences queued, starting AME batch...', 'info');
             csInterface.evalScript('ExportButton_startAMEBatch()', function (result) {
-                setStatus('Batch started: ' + successCount + '/' + totalCount, 'success');
-                debugLog('Batch export complete: ' + successCount + ' success, ' + errorCount + ' errors', 'success');
+                try {
+                    var batchInfo = JSON.parse(result);
+                    var batchStarted = batchInfo.success && successCount > 0;
+
+                    // Show green only when AME accepted at least one queued export.
+                    showExportFeedback(batchStarted ? 'success' : 'error');
+                    debugLog('Batch export complete: ' + successCount + ' success, ' + errorCount + ' errors', batchStarted ? 'success' : 'error');
+                } catch (e) {
+                    // A malformed AME response means the batch start could not be confirmed.
+                    showExportFeedback('error');
+                    debugLog('Batch start parse error: ' + e.message + ' | Raw result: ' + result, 'error');
+                }
             });
             return;
         }
 
         var seq = sequences[currentIndex];
-        setStatus('Queueing ' + (currentIndex + 1) + '/' + totalCount + '...', 'warning');
         debugLog('Processing: ' + seq.name, 'info');
 
         // Get video info for this sequence
@@ -1297,7 +1302,7 @@ function handleSingleExport() {
 
         try {
             if (!result || result === 'undefined' || result.indexOf('Error') === 0 || result.indexOf('EvalScript') === 0) {
-                setStatus('Script error - check log', 'error');
+                showExportFeedback('error');
                 debugLog('ExtendScript error: ' + result, 'error');
                 return;
             }
@@ -1306,7 +1311,7 @@ function handleSingleExport() {
             debugLog('Parsed sequence info: ' + JSON.stringify(seqInfo), 'success');
 
             if (!seqInfo.success) {
-                setStatus(seqInfo.error || 'No active sequence', 'error');
+                showExportFeedback('error');
                 debugLog('No active sequence: ' + seqInfo.error, 'error');
                 return;
             }
@@ -1315,7 +1320,7 @@ function handleSingleExport() {
             checkVideoAndExport(seqInfo.name);
 
         } catch (e) {
-            setStatus('Error: ' + e.message, 'error');
+            showExportFeedback('error');
             debugLog('Parse error: ' + e.message + ' | Raw result: ' + result, 'error');
         }
     });
@@ -1326,7 +1331,6 @@ function handleSingleExport() {
  * @param {object} exportOptions - Forced export settings
  */
 function handleForcedSingleExport(exportOptions) {
-    setStatus('Checking...', 'warning');
     debugLog('Calling getActiveSequence() for ' + exportOptions.label + '...', 'info');
 
     csInterface.evalScript('ExportButton_getActiveSequence()', function (result) {
@@ -1334,21 +1338,21 @@ function handleForcedSingleExport(exportOptions) {
 
         try {
             if (!result || result === 'undefined' || result.indexOf('Error') === 0 || result.indexOf('EvalScript') === 0) {
-                setStatus('Script error - check log', 'error');
+                showExportFeedback('error');
                 debugLog('ExtendScript error: ' + result, 'error');
                 return;
             }
 
             var seqInfo = JSON.parse(result);
             if (!seqInfo.success) {
-                setStatus(seqInfo.error || 'No active sequence', 'error');
+                showExportFeedback('error');
                 debugLog('No active sequence: ' + seqInfo.error, 'error');
                 return;
             }
 
             exportForcedMediaKind(seqInfo.name, exportOptions);
         } catch (e) {
-            setStatus('Error: ' + e.message, 'error');
+            showExportFeedback('error');
             debugLog('Parse error: ' + e.message + ' | Raw result: ' + result, 'error');
         }
     });
@@ -1367,7 +1371,7 @@ function exportForcedMediaKind(sequenceName, exportOptions) {
         : (Persistence.get(STORAGE_KEYS.AUDIO_PRESET) || defaultPresets.audio);
 
     if (!presetPath) {
-        setStatus('No preset configured', 'error');
+        showExportFeedback('error');
         openSettingsModal();
         return;
     }
@@ -1394,7 +1398,7 @@ function checkVideoAndExport(sequenceName) {
             }
 
             if (!presetPath) {
-                setStatus('No preset configured', 'error');
+                showExportFeedback('error');
                 openSettingsModal();
                 return;
             }
@@ -1403,7 +1407,7 @@ function checkVideoAndExport(sequenceName) {
             determineOutputPath(sequenceName, presetPath, hasVideo);
 
         } catch (e) {
-            setStatus('Error: ' + e.message, 'error');
+            showExportFeedback('error');
         }
     });
 }
@@ -1439,7 +1443,7 @@ function determineOutputPath(sequenceName, presetPath, hasVideo, exportOptions) 
                     var folderPath = info.downloadsPath;
                     getVersionedFilenameAndExport(folderPath, cleanName, presetPath, hasVideo, exportOptions);
                 } catch (e) {
-                    setStatus('Error getting downloads path', 'error');
+                    showExportFeedback('error');
                 }
             });
         }
@@ -1451,14 +1455,14 @@ function determineOutputPath(sequenceName, presetPath, hasVideo, exportOptions) 
                 var pathInfo = JSON.parse(result);
 
                 if (!pathInfo.success) {
-                    setStatus(pathInfo.error || 'Cannot find export folder', 'error');
+                    showExportFeedback('error');
                     return;
                 }
 
                 getVersionedFilenameAndExport(pathInfo.path, cleanName, presetPath, hasVideo, exportOptions);
 
             } catch (e) {
-                setStatus('Error: ' + e.message, 'error');
+                showExportFeedback('error');
             }
         });
     }
@@ -1552,7 +1556,6 @@ function getVersionedFilenameAndExport(folderPath, baseName, presetPath, hasVide
                 executeExport(fullPath, presetPath, hasVideo, fallbackName, exportOptions);
             }
         } catch (e) {
-            setStatus('Error getting version', 'error');
             debugLog('Version Parse Error: ' + result, 'error');
             // Fallback with default pattern
             var fallbackName = parseSuffixPattern('{SEQ}_V1', 1, baseName);
@@ -1687,8 +1690,6 @@ function executeExport(outputPath, presetPath, hasVideo, versionedName, exportOp
     debugLog('Preset path: ' + presetPath, 'info');
     debugLog('Has video: ' + hasVideo, 'info');
 
-    setStatus('Starting export...', 'warning');
-
     // Get settings
     var useInOut = Persistence.get(STORAGE_KEYS.INOUT_EXPORT) === 'true';
     var forcedMode = exportOptions && exportOptions.mode ? exportOptions.mode : null;
@@ -1729,18 +1730,15 @@ function executeExport(outputPath, presetPath, hasVideo, versionedName, exportOp
             var exportResult = JSON.parse(result);
 
             if (exportResult.success) {
-                var displayName = versionedName || 'export';
-                var inoutLabel = useInOut ? ' (In/Out)' : '';
-                var modeLabel = premiereDirect ? ' [Direct]' : '';
                 var sourceLabel = exportOptions && exportOptions.label ? ' [' + exportOptions.label + ']' : '';
-                setStatus(displayName + inoutLabel + modeLabel + ' started!', 'success');
+                showExportFeedback('success');
                 debugLog('Export started successfully!' + sourceLabel, 'success');
             } else {
-                setStatus(exportResult.error || 'Export failed', 'error');
+                showExportFeedback('error');
                 debugLog('Export failed: ' + exportResult.error, 'error');
             }
         } catch (e) {
-            setStatus('Error: ' + e.message, 'error');
+            showExportFeedback('error');
             debugLog('Parse error: ' + e.message, 'error');
             debugLog('Raw result was: ' + result, 'error');
         }
@@ -1786,27 +1784,29 @@ function browseForPreset(targetId) {
 }
 
 /**
- * Set status message
- * @param {string} message - Status message
- * @param {string} type - Message type (success, error, warning)
+ * Briefly color the export button to confirm the final export outcome.
+ * @param {string} type - Result type: success or error
  */
-function setStatus(message, type) {
-    var statusEl = document.getElementById('status');
-    statusEl.textContent = message;
-    statusEl.className = 'status';
-    if (type) {
-        statusEl.classList.add(type);
+function showExportFeedback(type) {
+    var exportButton = document.getElementById('export-btn');
+
+    if (!exportButton || (type !== 'success' && type !== 'error')) {
+        return;
     }
 
-    // Clear status after 5 seconds for success messages
-    if (type === 'success') {
-        setTimeout(function () {
-            if (statusEl.textContent === message) {
-                statusEl.textContent = '';
-                statusEl.className = 'status';
-            }
-        }, 5000);
+    // Cancel prior feedback so repeated exports always receive a full visual response.
+    if (exportFeedbackTimer) {
+        clearTimeout(exportFeedbackTimer);
     }
+
+    exportButton.classList.remove('export-feedback-success', 'export-feedback-error');
+    exportButton.classList.add('export-feedback-' + type);
+
+    // Restore the Premiere-themed button color after a short, unobtrusive confirmation.
+    exportFeedbackTimer = setTimeout(function () {
+        exportButton.classList.remove('export-feedback-success', 'export-feedback-error');
+        exportFeedbackTimer = null;
+    }, 1100);
 }
 
 // Initialize when DOM is ready
