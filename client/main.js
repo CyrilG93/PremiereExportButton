@@ -3,7 +3,7 @@
  * Handles UI interactions and export logic
  *
  * @author CyrilG93
- * @version 1.2.9
+ * @version 1.2.10
  */
 
 // Global CSInterface instance
@@ -11,7 +11,7 @@ var csInterface = new CSInterface();
 
 // UPDATE SYSTEM CONSTANTS
 const GITHUB_REPO = 'CyrilG93/PremiereExportButton';
-let CURRENT_VERSION = '1.2.9';
+let CURRENT_VERSION = '1.2.10';
 
 // Storage keys
 var STORAGE_KEYS = {
@@ -988,7 +988,8 @@ function applyResponsivePanelLayout() {
     if (isCompact) {
         // Compact mode stacks controls below when the checkbox would force lateral overflow.
         var reservedWidth = compactControlsBelow ? Math.max(18, Math.round(contentWidth * 0.18)) : 28;
-        var reservedHeight = compactControlsBelow ? 28 : 14;
+        // Side controls share the button's vertical space, so only stacked controls reserve height.
+        var reservedHeight = compactControlsBelow ? 28 : 0;
         var availableButtonWidth = Math.max(24, contentWidth - reservedWidth);
         var availableButtonHeight = Math.max(24, contentHeight - reservedHeight);
         buttonWidth = clampResponsiveSize(availableButtonWidth, Math.min(36, availableButtonWidth), availableButtonWidth);

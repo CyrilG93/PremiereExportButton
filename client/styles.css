@@ -3,7 +3,7 @@
  * Dark theme compatible with Premiere Pro UI
  *
  * @author CyrilG93
- * @version 1.2.9
+ * @version 1.2.10
  */
 
 :root {
@@ -268,7 +268,8 @@ body[data-layout="full"] .control-cluster {
 
 body[data-layout="compact"] .control-cluster {
     flex-direction: row;
-    align-items: stretch;
+    /* Keep the checkbox centered against the taller compact export button. */
+    align-items: center;
     justify-content: flex-start;
     gap: 6px;
     flex: 1 1 auto;
