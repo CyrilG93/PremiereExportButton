@@ -212,6 +212,11 @@ The built-in debug panel shows detailed logs. Common issues:
 
 ## Changelog
 
+### v1.3.0 (2026-08-15)
+- **SpellBook**: Added four commands to trigger AME or direct Premiere exports from shortcuts and control surfaces
+- **UI**: Refined the compact panel so the export button and fixed-folder control remain usable in very narrow or portrait docks
+- **Feedback**: The export button now uses its configured color for immediate success and error feedback
+
 ### v1.2.0 (2026-03-30)
 - **UI**: Added a fully responsive panel with square, horizontal, and vertical button layouts depending on the available space
 - **UI**: Compact layouts now hide secondary controls so the main export button and download checkbox stay usable in very small panels
