@@ -4,7 +4,7 @@ A powerful CEP extension for quick, customizable exports via Adobe Media Encoder
 
 ![Premiere Pro](https://img.shields.io/badge/Premiere%20Pro-15.4%2B-9999FF)
 ![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Windows-lightgrey)
-![License](https://img.shields.io/badge/License-MIT-green)
+![License](https://img.shields.io/badge/License-Proprietary-red)
 
 ## Features
 
@@ -210,6 +210,18 @@ The built-in debug panel shows detailed logs. Common issues:
 
 **CyrilG93** - [@CyrilG93](https://github.com/CyrilG93)
 
+## Licence
+
+Copyright © 2026 CyrilPlugin. All rights reserved.
+
+Starting with development version 1.3.1, new original contributions are covered
+by the CyrilPlugin proprietary licence. Authorised personal and commercial use
+is permitted; redistribution, resale and distribution of renamed copies require
+written permission, subject to mandatory legal rights and existing permissions.
+Earlier MIT permissions and third-party licences remain unaffected.
+See [LICENSE.txt](LICENSE.txt) for the English/French terms and
+[historical licensing](licenses/LEGACY-LICENSING.txt) for the transition details.
+
 ## Changelog
 
 ### v1.3.0 (2026-08-15)
@@ -270,9 +282,3 @@ The built-in debug panel shows detailed logs. Common issues:
 ### v1.0.0
 - Initial release
 - Basic export functionality via AME
-
----
-
-## License
-
-MIT License
