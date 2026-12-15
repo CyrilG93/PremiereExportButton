@@ -3,7 +3,7 @@
  * Handles UI interactions and export logic
  *
  * @author CyrilG93
- * @version 1.3.4
+ * @version 1.3.5
  */
 
 // Global CSInterface instance
@@ -11,7 +11,7 @@ var csInterface = new CSInterface();
 
 // UPDATE SYSTEM CONSTANTS
 const GITHUB_REPO = 'CyrilG93/PremiereExportButton';
-let CURRENT_VERSION = '1.3.4';
+let CURRENT_VERSION = '1.3.5';
 
 // The dialog acknowledges startup so a dropped CEP request can be retried once.
 const ADVANCED_ID = 'com.cyrilg93.exportbutton.advanced';
@@ -788,18 +788,16 @@ function saveSettings() {
 function setupEventListeners() {
     // Export button
     const button = document.getElementById('export-btn');
-    let retryTimer, shiftPressed = false;
-    csInterface.addEventListener(ADVANCED_READY, () => clearTimeout(retryTimer));
-    // Premiere can transfer focus between mouse down and click.
-    button.addEventListener('mousedown', event => {
-        shiftPressed = event.button === 0 && event.shiftKey;
-    });
-    button.addEventListener('click', event => {
-        const advanced = event.shiftKey || (event.detail > 0 && shiftPressed);
-        shiftPressed = false;
-        if (!advanced) return handleExport();
+    let retryTimer, advancedGesture = false;
+    csInterface.addEventListener(ADVANCED_READY, () => {
         clearTimeout(retryTimer);
-        // Let Premiere finish dispatching the click before opening the modal.
+        debugLog('Advanced Export ready', 'info');
+    });
+
+    // Start on press because Premiere can consume the click when activating CEP.
+    function openAdvanced(trigger) {
+        clearTimeout(retryTimer);
+        debugLog('Advanced Export requested by ' + trigger, 'info');
         retryTimer = setTimeout(() => {
             const started = Date.now();
             retryTimer = setTimeout(() => {
@@ -807,7 +805,26 @@ function setupEventListeners() {
                 if (Date.now() - started < 2000) csInterface.requestOpenExtension(ADVANCED_ID, '');
             }, 900);
             csInterface.requestOpenExtension(ADVANCED_ID, '');
-        }, 0);
+        }, 100);
+    }
+    button.addEventListener('mousedown', event => {
+        if (event.button !== 0) return;
+        advancedGesture = event.shiftKey;
+        if (advancedGesture) openAdvanced('mousedown');
+    });
+    // Sometimes CEP only receives the release after focus changes.
+    button.addEventListener('mouseup', event => {
+        if (event.button !== 0 || !event.shiftKey || advancedGesture) return;
+        advancedGesture = true;
+        openAdvanced('mouseup');
+    });
+    button.addEventListener('click', event => {
+        // Consume the trailing mouse click even if Shift is already released.
+        const handled = event.detail > 0 && advancedGesture;
+        advancedGesture = false;
+        if (handled) return;
+        if (event.shiftKey) return openAdvanced('click');
+        handleExport();
     });
     const highlight = event => button.classList.toggle('advanced-hover', event.shiftKey);
     button.addEventListener('mousemove', highlight);

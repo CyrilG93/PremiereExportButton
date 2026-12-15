@@ -135,7 +135,7 @@ test('Shift opens the dialog without starting a normal export',()=>{
         addEventListener(name,fn){handlers[name]=fn;}
     };
     const document = {
-        getElementById:id=>id==='export-btn'?button:{addEventListener(){}},
+        getElementById:id=>id==='export-btn'?button:id==='debug-log'?null:{addEventListener(){}},
         querySelectorAll:()=>[],addEventListener(){}
     };
     const timers = new Map();
@@ -165,5 +165,32 @@ test('Shift opens the dialog without starting a normal export',()=>{
     handlers.mousedown({button:0,shiftKey:true});
     handlers.click({shiftKey:false,detail:1});
     tick();tick();tick();
+    assert.deepEqual(calls,[id,'normal',id,id]);
+
+    // Focus transfer can leave CEP with only the press or only the release.
+    calls.length=0;
+    handlers.mousedown({button:0,shiftKey:true});
+    tick();
+    handlers.ready();
+    tick();
+    assert.deepEqual(calls,[id]);
+    // A late click from that press must never trigger a normal export.
+    handlers.click({detail:1,shiftKey:false});
+    handlers.mousedown({button:0,shiftKey:false});
+    handlers.mouseup({button:0,shiftKey:false});
+    handlers.click({detail:1,shiftKey:false});
+    assert.deepEqual(calls,[id,'normal']);
+    handlers.mouseup({button:0,shiftKey:true});
+    tick();
+    handlers.ready();
+    tick();
+    assert.deepEqual(calls,[id,'normal',id]);
+    // A complete gesture opens once, even if Shift is released before click.
+    handlers.mousedown({button:0,shiftKey:true});
+    handlers.mouseup({button:0,shiftKey:false});
+    handlers.click({detail:1,shiftKey:false});
+    tick();
+    handlers.ready();
+    tick();
     assert.deepEqual(calls,[id,'normal',id,id]);
 });
