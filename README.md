@@ -2,7 +2,7 @@
 
 A powerful CEP extension for quick, customizable exports via Adobe Media Encoder.
 
-![Premiere Pro](https://img.shields.io/badge/Premiere%20Pro-15.4%2B-9999FF)
+![Premiere Pro](https://img.shields.io/badge/Premiere%20Pro-25.5%2B-9999FF)
 ![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Windows-lightgrey)
 ![License](https://img.shields.io/badge/License-Proprietary-red)
 
@@ -190,6 +190,8 @@ These commands use the same naming, folder, versioning, preset, and In/Out setti
 
 ## Installation
 
+Quit Premiere Pro and extract the ZIP into its own folder before running the installer.
+
 ### macOS
 Open Terminal.
 
@@ -209,7 +211,7 @@ Double-click `install_windows.bat`
 
 ## Requirements
 
-- Adobe Premiere Pro 15.4 or later
+- Adobe Premiere Pro 25.5 or later
 - Adobe Media Encoder (same version)
 
 ---
@@ -244,6 +246,13 @@ See [LICENSE.txt](LICENSE.txt) for the English/French terms and
 [historical licensing](licenses/LEGACY-LICENSING.txt) for the transition details.
 
 ## Changelog
+
+### v1.4.0 (2026-12-15)
+- **Shift-click Export** to open Advanced Export. A normal click still runs your usual export.
+- Export individual clips or groups separated by gaps. Choose a reference track, adjust the minimum gap and preview the file count. Each file includes the visible layers and audio mix from the timeline.
+- Number clips and file versions separately. For example, `{SEQ}_Video_{N}_V{V}` produces `Test_Video_1_V1` and `Test_Video_2_V1`.
+- Remember your settings and optionally close the dialog after all files are queued in Media Encoder or rendered in Premiere.
+- Improved Shift-click handling and support for Windows preset and destination paths.
 
 ### v1.3.0 (2026-08-15)
 - **SpellBook**: Added four commands to trigger AME or direct Premiere exports from shortcuts and control surfaces
