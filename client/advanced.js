@@ -67,11 +67,44 @@ function preview() {
     return ranges;
 }
 
-// Preview only the stem. Premiere determines the extension from the video preset.
+function outputDirectory() {
+    const dir = field('destination').value;
+    return dir && field('folder').checked ? path.join(dir, fileStem(timeline.name)) : dir;
+}
+
+async function exportExtension(preset) {
+    const info = await hostCall('rangeExtension', preset);
+    return /^\.?[a-z][a-z0-9]{1,8}$/i.test(info.extension || '') && !/undefined|null|false/i.test(info.extension)
+        ? '.' + info.extension.replace(/^\./, '') : getExtensionFromPreset(preset, true);
+}
+
+// Cache a directory snapshot for typing. Export always checks the current files again.
+let sampleKey, sampleFiles = new Set(), sampleExtension = '';
+async function loadSampleFiles(key, dir, preset) {
+    try {
+        const [ext, files] = await Promise.all([exportExtension(preset), fs.promises.readdir(dir)]);
+        if (key !== sampleKey) return;
+        sampleFiles = new Set(files.map(name => name.toLowerCase()));
+        sampleExtension = ext;
+        updateSample();
+    } catch (error) {
+        // A new destination may not exist until the first export.
+    }
+}
+
 function updateSample() {
     const clip = timeline.tracks[field('track').selectedIndex]?.[0];
     const pattern = field('pattern').value.trim();
-    const name = clip && pattern ? fileStem(parseSuffixPattern(pattern, 1, timeline.name, clip.name)) : '';
+    const dir = outputDirectory(), preset = field('preset').value;
+    const key = JSON.stringify([dir, preset]);
+    if (key !== sampleKey) {
+        sampleKey = key;
+        sampleFiles.clear();
+        sampleExtension = '';
+        if (preset && path.isAbsolute(dir)) loadSampleFiles(key, dir, preset);
+    }
+    const name = clip && pattern ? planFiles([clip], pattern, timeline.name, '',
+        stem => sampleFiles.has((stem + sampleExtension).toLowerCase()))[0].name : '';
     field('sample').textContent = name ? 'Preview: ' + name : '';
     field('sample').title = name;
 }
@@ -160,21 +193,18 @@ async function submitBatch(event) {
         const preset = field('preset').value;
         const pattern = field('pattern').value.trim();
         const autoClose = field('autoClose').checked;
-        let dir = field('destination').value;
+        const dir = outputDirectory();
         if (!preset || !dir || !path.isAbsolute(dir)) throw Error('Choose a video preset and destination.');
         if (!pattern) throw Error('Enter a naming pattern.');
-        if (field('folder').checked) dir = path.join(dir, fileStem(timeline.name));
         const latest = await hostCall('timeline');
         if (JSON.stringify(latest) !== JSON.stringify(timeline)) throw Error('Timeline changed. Reopen Advanced Export.');
-        const info = await hostCall('rangeExtension', preset);
-        const ext = /^\.?[a-z][a-z0-9]{1,8}$/i.test(info.extension || '') && !/undefined|null|false/i.test(info.extension)
-            ? '.' + info.extension.replace(/^\./, '') : getExtensionFromPreset(preset, true);
+        const ext = await exportExtension(preset);
         fs.mkdirSync(dir, {recursive: true});
         const jobs = planFiles(ranges, pattern, timeline.name, ext, name => fs.existsSync(path.join(dir, name)))
             .map(({start, end, name}) => ({start, end, output: path.join(dir, name)}));
         const settings = field('remember').checked ? {
             track: field('track').selectedIndex, gap: field('gap').value, individual: field('individual').checked,
-            pattern, autoClose, folder: field('folder').checked, preset: presetOverride, destination: folderOverride
+            pattern, separateVersions: true, autoClose, folder: field('folder').checked, preset: presetOverride, destination: folderOverride
         } : {remember: false};
         localStorage.setItem(settingsKey, JSON.stringify(settings));
         message(direct ? 'Rendering in Premiere…' : 'Sending to Media Encoder…');

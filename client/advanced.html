@@ -23,16 +23,23 @@
             <p>All visible layers and the active audio mix are included.</p>
         </section>
         <div class="row naming"><label for="pattern">File naming</label>
-            <input id="pattern" required spellcheck="false" placeholder="{SEQ}_Video_{V}" aria-describedby="sample">
+            <input id="pattern" required spellcheck="false" placeholder="{SEQ}_Video_{N}_V{V}" aria-describedby="sample">
         </div>
         <div id="tokens">
             <button type="button" title="Sequence name">{SEQ}</button>
             <button type="button" title="First clip name">{CLIP}</button>
-            <button type="button" title="1, 2, 3…">{V}</button>
-            <button type="button" title="01, 02, 03…">{VV}</button>
-            <button type="button" title="001, 002, 003…">{VVV}</button>
             <button type="button" title="YYYY-MM-DD">{DATE}</button>
             <button type="button" title="HH-MM">{TIME}</button>
+            <div class="numbers">
+                <span>Clip / group</span>
+                <button type="button" title="Clip or group number: 1, 2, 3">{N}</button>
+                <button type="button" title="Clip or group number: 01, 02, 03">{NN}</button>
+                <button type="button" title="Clip or group number: 001, 002, 003">{NNN}</button>
+                <span>Version</span>
+                <button type="button" title="File version: 1, 2, 3">{V}</button>
+                <button type="button" title="File version: 01, 02, 03">{VV}</button>
+                <button type="button" title="File version: 001, 002, 003">{VVV}</button>
+            </div>
         </div>
         <p id="sample"></p>
         <div class="row"><label for="preset">Video preset</label><input id="preset" readonly><button type="button" id="pickPreset">Browse</button></div>

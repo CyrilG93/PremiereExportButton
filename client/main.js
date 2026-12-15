@@ -3,7 +3,7 @@
  * Handles UI interactions and export logic
  *
  * @author CyrilG93
- * @version 1.3.6
+ * @version 1.3.7
  */
 
 // Global CSInterface instance
@@ -11,7 +11,7 @@ var csInterface = new CSInterface();
 
 // UPDATE SYSTEM CONSTANTS
 const GITHUB_REPO = 'CyrilG93/PremiereExportButton';
-let CURRENT_VERSION = '1.3.6';
+let CURRENT_VERSION = '1.3.7';
 
 // The dialog acknowledges startup so a dropped CEP request can be retried once.
 const ADVANCED_ID = 'com.cyrilg93.exportbutton.advanced';
@@ -1543,7 +1543,7 @@ function determineOutputPath(sequenceName, presetPath, hasVideo, exportOptions) 
  *   {TIME} = current time (HH-MM)
  *   {SEQ}  = sequence name
  */
-function parseSuffixPattern(pattern, version, sequenceName, clipName, now = new Date()) {
+function parseSuffixPattern(pattern, version, sequenceName, clipName, now = new Date(), itemNumber) {
     var dateStr = now.getFullYear() + '-' +
         String(now.getMonth() + 1).padStart(2, '0') + '-' +
         String(now.getDate()).padStart(2, '0');
@@ -1551,8 +1551,11 @@ function parseSuffixPattern(pattern, version, sequenceName, clipName, now = new 
         String(now.getMinutes()).padStart(2, '0');
 
     // Expand once so literal tokens and dollar signs inside names remain intact.
-    return pattern.replace(/\{(V+|DATE|TIME|SEQ|CLIP)\}/gi, (match, token) => {
+    return pattern.replace(/\{(V+|N{1,3}|DATE|TIME|SEQ|CLIP)\}/gi, (match, token) => {
         switch (token.toUpperCase()) {
+            // Only Advanced Export supplies a clip or group number.
+            case 'N': case 'NN': case 'NNN':
+                return itemNumber === undefined ? match : String(itemNumber).padStart(token.length, '0');
             case 'DATE': return dateStr;
             case 'TIME': return timeStr;
             case 'SEQ': return sequenceName;

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Installation script for Export Button - macOS
 # Author: CyrilG93
-# Version: 1.3.6
+# Version: 1.3.7
 
 echo "========================================"
 echo "  Export Button - Installation macOS"

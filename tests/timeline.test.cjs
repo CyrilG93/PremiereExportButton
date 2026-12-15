@@ -22,11 +22,11 @@ test('touching cuts, exact gap threshold and empty tracks', () => {
     assert.equal(context.timelineRanges([{start:0,end:1},{start:2,end:3}],1).length,2);
 });
 test('portable file names, dots and existing exports', () => {
-    const jobs = context.planFiles(clips,'{SEQ}_{VVV}','Demo: 4.0','.mov', name => name === 'Demo_ 4.0_001.mov');
+    const jobs = context.planFiles(clips,'{SEQ}_{NNN}','Demo: 4.0','.mov', name => name === 'Demo_ 4.0_001.mov');
     assert.equal(jobs[0].name, 'Demo_ 4.0_001_V2.mov');
     assert.equal(jobs[1].name, 'Demo_ 4.0_002.mov');
     assert.equal(context.fileStem('..'), 'Export');
-    assert.equal(context.planFiles(clips,'{CLIP}_{VVV}','','.mov',()=>false)[0].name,'HyperDeck_001.mov');
+    assert.equal(context.planFiles(clips,'{CLIP}_{NNN}','','.mov',()=>false)[0].name,'HyperDeck_001.mov');
 });
 
 test('patterns support literal text, padding, dates and repeated names',()=>{
@@ -36,9 +36,27 @@ test('patterns support literal text, padding, dates and repeated names',()=>{
     assert.equal(names('{CLIP}')[1],'HyperDeck_V2.mp4');
     assert.equal(context.parseSuffixPattern('{SEQ}_{DATE}_{TIME}_{VV}',101,'$&',null,new Date(2026,1,3,4,5)),
         '$&_2026-02-03_04-05_101');
-    assert.equal(context.savedPattern({naming:'clip'}),'{CLIP}_{VVV}');
-    assert.equal(context.savedPattern({naming:'custom',custom:'Cut'}),'Cut_{VVV}');
-    assert.equal(context.savedPattern({}),'{SEQ}_{VVV}');
+    assert.equal(context.savedPattern({naming:'clip'}),'{CLIP}_{NNN}');
+    assert.equal(context.savedPattern({naming:'custom',custom:'Cut'}),'Cut_{NNN}');
+    assert.equal(context.savedPattern({}),'{SEQ}_{NNN}');
+});
+
+// Export the same two ranges twice, then update one independently.
+test('clip numbering stays stable across independent revisions',()=>{
+    const files = new Set();
+    const batch = (pattern='{SEQ}_Video_{N}_V{V}') => Array.from(
+        context.planFiles(clips.slice(0,2),pattern,'Test','.mp4',name=>files.has(name)),job=>job.name);
+    const first = batch();
+    assert.deepEqual(first,['Test_Video_1_V1.mp4','Test_Video_2_V1.mp4']);
+    first.forEach(name=>files.add(name));
+    assert.deepEqual(batch(),['Test_Video_1_V2.mp4','Test_Video_2_V2.mp4']);
+    files.add('Test_Video_1_V2.mp4');
+    assert.deepEqual(batch(),['Test_Video_1_V3.mp4','Test_Video_2_V2.mp4']);
+    files.add('001_v01.mp4');
+    assert.deepEqual(batch('{nnn}_v{vv}'),['001_v02.mp4','002_v01.mp4']);
+    assert.equal(context.savedPattern({pattern:'{SEQ}_V{VV}'}),'{SEQ}_V{NN}');
+    assert.equal(context.savedPattern({pattern:'{N}_V{V}',separateVersions:true}),'{N}_V{V}');
+    assert.equal(context.parseSuffixPattern('{N}_V{V}',3,'Test'),'{N}_V3');
 });
 
 // Simulate a 29.97 fps sequence with an overlay across all three ranges.

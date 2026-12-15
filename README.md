@@ -41,7 +41,11 @@ A powerful CEP extension for quick, customizable exports via Adobe Media Encoder
 3. Check the preview and file count. **Minimum gap** defaults to one empty frame. Shorter gaps than the threshold stay in the rendered group.
 4. Choose a filename, preset and destination. By default, numbering starts at `001`. You can create a sequence subfolder and remember your choices for future batches.
 
-Use the **File naming** buttons to insert tokens at the cursor. For a sequence named `Test`, the pattern `{SEQ}_Video_{V}` produces `Test_Video_1`, `Test_Video_2` and so on. Use `{VV}` for 01 or `{VVV}` for 001. You can also insert the first clip name with `{CLIP}`, the date with `{DATE}` or the time with `{TIME}`. The preset supplies the extension. Repeated names get a version suffix.
+Use the **File naming** buttons to insert tokens at the cursor. **Clip / group** (`{N}`, `{NN}`, `{NNN}`) numbers the files in timeline order, starting at 1, 01 or 001. **Version** (`{V}`, `{VV}`, `{VVV}`) picks the first free number for each file in the destination. Existing Advanced patterns keep their numbering automatically.
+
+For example, `{SEQ}_Video_{N}_V{V}` creates `Test_Video_1_V1` and `Test_Video_2_V1`. Once those files exist, exporting again creates `Test_Video_1_V2` and `Test_Video_2_V2`. Wait for Media Encoder to write the files before submitting the same batch again.
+
+You can also insert the first clip name with `{CLIP}`, the date with `{DATE}` or the time with `{TIME}`. The preset supplies the extension. Without a version token, repeated names get a suffix such as `_V2`.
 
 Enable **Close after successful export or queue submission** to dismiss the dialog once Media Encoder accepts the whole batch or Premiere Direct finishes rendering. Errors keep the dialog open.
 

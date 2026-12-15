@@ -1,13 +1,13 @@
 /* Keep the command row accessible on small displays. */
 body { overflow: auto; font-size: 13px; }
-form { padding: 20px; }
+form { padding: 14px 18px; }
 header, footer, .row, .switch { display: flex; align-items: center; gap: 8px; }
 header { justify-content: space-between; }
 h1 { font-size: 19px; }
 #engine, #sequence, p { color: var(--text-muted); }
-#sequence { margin: 4px 0 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#sequence { margin: 4px 0 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 fieldset { border: none; min-width: 0; }
-.row, section, .switch { margin-bottom: 14px; }
+.row, section, .switch { margin-bottom: 11px; }
 .row label:first-child { width: 100px; }
 input, button, select, .switch label {
     font: inherit; color: inherit; background: var(--bg-input);
@@ -38,7 +38,11 @@ footer button { min-width: 86px; }
 
 /* Pattern tokens double as insertion buttons. */
 .row.naming { margin-bottom: 6px; }
-#tokens { display: flex; gap: 4px; justify-content: flex-end; }
+#tokens { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px; padding-left: 0; }
+.numbers { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; flex-basis: 100%; justify-content: flex-end; }
+.numbers span { color: var(--text-muted); font-size: 12px; }
+.numbers span + button { margin-left: 2px; }
+.numbers span:nth-of-type(2) { margin-left: 8px; }
 #tokens button { padding: 3px 6px; font-size: 11px; }
 #sample { margin: 5px 0 12px 108px; height: 16px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; }
 .close-option { display: block; margin-top: 9px; }

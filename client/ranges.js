@@ -18,22 +18,27 @@ function fileStem(name) {
     return /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(stem) ? '_' + stem : stem;
 }
 
-// Migrate the original sequence, first clip and custom prefix choices.
+// Older Advanced patterns used V for the position in the timeline.
 function savedPattern(saved) {
-    if (saved.pattern) return saved.pattern;
-    if (saved.naming === 'clip') return '{CLIP}_{VVV}';
-    if (saved.naming === 'custom' && saved.custom) return saved.custom + '_{VVV}';
-    return '{SEQ}_{VVV}';
+    if (saved.pattern) return saved.separateVersions ? saved.pattern :
+        saved.pattern.replace(/\{V+\}/gi, token => token.replace(/v/gi, 'N'));
+    if (saved.naming === 'clip') return '{CLIP}_{NNN}';
+    if (saved.naming === 'custom' && saved.custom) return saved.custom + '_{NNN}';
+    return '{SEQ}_{NNN}';
 }
 
-// Reserve names within the batch too, including repeated clip names without numbers.
+// Keep the timeline number fixed while finding a free version for this file.
 function planFiles(ranges, pattern, sequence, extension, exists) {
     const reserved = new Set();
     const now = new Date();
+    const versioned = /\{V+\}/i.test(pattern);
     return ranges.map((range, index) => {
-        const base = fileStem(parseSuffixPattern(pattern, index + 1, sequence, range.name, now));
+        const stem = version => fileStem(parseSuffixPattern(pattern, version, sequence, range.name, now, index + 1));
+        const base = stem(1);
         let name = base + extension;
-        for (let v = 2; reserved.has(name.toLowerCase()) || exists(name); v++) name = base + '_V' + v + extension;
+        for (let v = 2; reserved.has(name.toLowerCase()) || exists(name); v++) {
+            name = (versioned ? stem(v) : base + '_V' + v) + extension;
+        }
         reserved.add(name.toLowerCase());
         return { ...range, name };
     });
