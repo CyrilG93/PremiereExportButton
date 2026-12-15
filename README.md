@@ -34,7 +34,7 @@ A powerful CEP extension for quick, customizable exports via Adobe Media Encoder
 
 ## Advanced Export
 
-**Shift-click the export button** to split the active timeline into files. Hold Shift before pressing the button, even when working in the timeline. A normal click keeps its usual behavior.
+**Shift-click the export button** to split the active timeline into files. Hold Shift before pressing the button. If Premiere keeps the dialog in the background, the panel automatically tries to bring it forward once. A normal click keeps its usual behavior.
 
 1. Choose a **reference video track**. It determines where files start and end. The export includes all visible layers, effects and the active audio mix, according to your video preset.
 2. Choose **Individual Clips** for one file per clip, or **Clip Groups** to combine touching clips. For example, four clips with only the middle two touching produce four individual files or three groups.

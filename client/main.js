@@ -3,7 +3,7 @@
  * Handles UI interactions and export logic
  *
  * @author CyrilG93
- * @version 1.3.5
+ * @version 1.3.6
  */
 
 // Global CSInterface instance
@@ -11,11 +11,12 @@ var csInterface = new CSInterface();
 
 // UPDATE SYSTEM CONSTANTS
 const GITHUB_REPO = 'CyrilG93/PremiereExportButton';
-let CURRENT_VERSION = '1.3.5';
+let CURRENT_VERSION = '1.3.6';
 
 // The dialog acknowledges startup so a dropped CEP request can be retried once.
 const ADVANCED_ID = 'com.cyrilg93.exportbutton.advanced';
-const ADVANCED_READY = ADVANCED_ID + '.ready';
+const ADVANCED_VISIBLE = ADVANCED_ID + '.visible';
+const ADVANCED_CLOSED = ADVANCED_ID + '.closed';
 
 // Storage keys
 var STORAGE_KEYS = {
@@ -788,21 +789,27 @@ function saveSettings() {
 function setupEventListeners() {
     // Export button
     const button = document.getElementById('export-btn');
-    let retryTimer, advancedGesture = false;
-    csInterface.addEventListener(ADVANCED_READY, () => {
+    let openTimer, retryTimer, advancedGesture = false;
+    // Delayed events from a previous modal must never cancel the initial request.
+    csInterface.addEventListener(ADVANCED_CLOSED, () => clearTimeout(retryTimer));
+    csInterface.addEventListener(ADVANCED_VISIBLE, () => {
         clearTimeout(retryTimer);
-        debugLog('Advanced Export ready', 'info');
+        debugLog('Advanced Export visible and focused', 'info');
     });
 
     // Start on press because Premiere can consume the click when activating CEP.
     function openAdvanced(trigger) {
+        clearTimeout(openTimer);
         clearTimeout(retryTimer);
         debugLog('Advanced Export requested by ' + trigger, 'info');
-        retryTimer = setTimeout(() => {
+        openTimer = setTimeout(() => {
+            debugLog('Advanced Export opening', 'info');
             const started = Date.now();
             retryTimer = setTimeout(() => {
                 // A suspended panel may resume only after the dialog closed.
-                if (Date.now() - started < 2000) csInterface.requestOpenExtension(ADVANCED_ID, '');
+                if (Date.now() - started >= 2000) return;
+                debugLog('Advanced Export retrying activation', 'info');
+                csInterface.requestOpenExtension(ADVANCED_ID, '');
             }, 900);
             csInterface.requestOpenExtension(ADVANCED_ID, '');
         }, 100);

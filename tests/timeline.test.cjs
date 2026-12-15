@@ -149,14 +149,14 @@ test('Shift opens the dialog without starting a normal export',()=>{
         setTimeout(fn){timers.set(fn,fn);return fn;},clearTimeout(fn){timers.delete(fn);},
         CSInterface:function(){
             this.requestOpenExtension=id=>calls.push(id);
-            this.addEventListener=(name,fn)=>{handlers.ready=fn;};
+            this.addEventListener=(name,fn)=>{handlers[name.split('.').pop()]=fn;};
         }});
     vm.runInContext(fs.readFileSync('client/main.js','utf8'),panel);
     panel.handleExport=()=>calls.push('normal');
     panel.setupEventListeners();
     handlers.click({shiftKey:true});
     tick();
-    handlers.ready();
+    handlers.visible();
     tick();
     handlers.click({shiftKey:false});
     const id='com.cyrilg93.exportbutton.advanced';
@@ -171,7 +171,7 @@ test('Shift opens the dialog without starting a normal export',()=>{
     calls.length=0;
     handlers.mousedown({button:0,shiftKey:true});
     tick();
-    handlers.ready();
+    handlers.visible();
     tick();
     assert.deepEqual(calls,[id]);
     // A late click from that press must never trigger a normal export.
@@ -182,7 +182,7 @@ test('Shift opens the dialog without starting a normal export',()=>{
     assert.deepEqual(calls,[id,'normal']);
     handlers.mouseup({button:0,shiftKey:true});
     tick();
-    handlers.ready();
+    handlers.visible();
     tick();
     assert.deepEqual(calls,[id,'normal',id]);
     // A complete gesture opens once, even if Shift is released before click.
@@ -190,7 +190,45 @@ test('Shift opens the dialog without starting a normal export',()=>{
     handlers.mouseup({button:0,shiftKey:false});
     handlers.click({detail:1,shiftKey:false});
     tick();
-    handlers.ready();
+    handlers.visible();
     tick();
     assert.deepEqual(calls,[id,'normal',id,id]);
+    // An event queued by the previous dialog must not cancel the next launch.
+    calls.length=0;
+    handlers.mousedown({button:0,shiftKey:true});
+    handlers.visible();
+    tick();
+    assert.deepEqual(calls,[id]);
+    handlers.closed();
+    tick();
+    assert.deepEqual(calls,[id]);
+});
+
+test('Advanced confirms display only after a visible, focused frame',()=>{
+    const events=[], handlers={}, frames=[];
+    let visible='false', focused=true;
+    const dialog=vm.createContext({
+        window:{addEventListener(name,fn){handlers[name]=fn;}},
+        document:{getElementById:()=>({}),querySelector:()=>({}),hasFocus:()=>focused},
+        requestAnimationFrame:fn=>frames.push(fn),
+        CSEvent:function(type){this.type=type;},
+        ADVANCED_ID:'advanced',ADVANCED_VISIBLE:'visible',ADVANCED_CLOSED:'closed',
+        csInterface:{evalScript(){},isWindowVisible:()=>visible,dispatchEvent:e=>events.push(e.type)},
+        applyPremierePanelTheme(){}, Persistence:{init(){}}
+    });
+    vm.runInContext(fs.readFileSync('client/advanced.js','utf8'),dialog);
+    const paint=()=>frames.splice(0).forEach(fn=>fn());
+    paint();
+    assert.deepEqual(events,[]);
+    visible='true';
+    focused=false;
+    handlers.focus();
+    paint();
+    assert.deepEqual(events,[]);
+    focused=true;
+    handlers.focus();
+    paint();
+    assert.deepEqual(events,['visible']);
+    handlers.pagehide();
+    assert.deepEqual(events,['visible','closed']);
 });

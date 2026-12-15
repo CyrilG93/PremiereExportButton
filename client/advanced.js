@@ -76,13 +76,33 @@ function updateSample() {
     field('sample').title = name;
 }
 
-async function startDialog() {
-    // A failed notification should never block the dialog itself.
+// CEP can load the document before Premiere brings its native window forward.
+function notifyPanel(type) {
     try {
-        csInterface.dispatchEvent(new CSEvent(ADVANCED_READY, 'APPLICATION', 'PPRO', ADVANCED_ID));
+        csInterface.dispatchEvent(new CSEvent(type, 'APPLICATION', 'PPRO', ADVANCED_ID));
     } catch (error) {
         console.warn(error);
     }
+}
+
+function confirmDisplay() {
+    requestAnimationFrame(() => {
+        if (document.hasFocus() && String(csInterface.isWindowVisible()) === 'true') {
+            notifyPanel(ADVANCED_VISIBLE);
+        }
+    });
+}
+window.addEventListener('focus', confirmDisplay);
+window.addEventListener('pagehide', () => notifyPanel(ADVANCED_CLOSED));
+confirmDisplay();
+
+// Cancel the retry immediately when the user dismisses a newly opened dialog.
+function closeAdvanced() {
+    notifyPanel(ADVANCED_CLOSED);
+    csInterface.closeExtension();
+}
+
+async function startDialog() {
     applyPremierePanelTheme();
     Persistence.init();
     timeline = await hostCall('timeline');
@@ -161,7 +181,7 @@ async function submitBatch(event) {
         const result = await hostCall('renderRanges', timeline.id, jobs, preset, direct, panelCanAccessPreset(preset));
         // Never dismiss a failure or a partial submission.
         if (result.done !== jobs.length) throw Object.assign(Error('Incomplete batch.'), {done: result.done});
-        if (autoClose) return csInterface.closeExtension();
+        if (autoClose) return closeAdvanced();
         message(result.done + (direct ? ' exported to ' : ' queued in Media Encoder for ') + dir);
         field('cancel').textContent = 'Done';
         field('run').hidden = true;
@@ -192,7 +212,7 @@ field('tokens').onclick = event => {
 };
 field('pickFolder').onclick = () => browse(true);
 field('pickPreset').onclick = () => browse(false);
-field('cancel').onclick = () => csInterface.closeExtension();
+field('cancel').onclick = () => closeAdvanced();
 window.onkeydown = event => {
     if (event.key === 'Escape') field('cancel').click();
 };

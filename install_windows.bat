@@ -1,7 +1,7 @@
 @echo off
 REM Installation script for Export Button - Windows
 REM Author: CyrilG93
-REM Version: 1.3.5
+REM Version: 1.3.6
 
 echo ========================================
 echo   Export Button - Installation Windows
