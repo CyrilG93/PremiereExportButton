@@ -3,7 +3,7 @@
  * Handles UI interactions and export logic
  *
  * @author CyrilG93
- * @version 1.3.3
+ * @version 1.3.4
  */
 
 // Global CSInterface instance
@@ -11,7 +11,7 @@ var csInterface = new CSInterface();
 
 // UPDATE SYSTEM CONSTANTS
 const GITHUB_REPO = 'CyrilG93/PremiereExportButton';
-let CURRENT_VERSION = '1.3.3';
+let CURRENT_VERSION = '1.3.4';
 
 // The dialog acknowledges startup so a dropped CEP request can be retried once.
 const ADVANCED_ID = 'com.cyrilg93.exportbutton.advanced';

@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 
 const context = vm.createContext({JSON: undefined, require, CSInterface: function(){},
+    $:{os:'Macintosh'},
     document:{getElementById:()=>null}});
 vm.runInContext(fs.readFileSync('client/main.js','utf8'),context);
 for (const file of ['client/ranges.js', 'host/host.jsx']) {
@@ -41,13 +42,15 @@ test('patterns support literal text, padding, dates and repeated names',()=>{
 });
 
 // Simulate a 29.97 fps sequence with an overlay across all three ranges.
-function mockPremiere(failAt) {
+function mockPremiere(failAt, windows = false) {
+    context.$.os = windows ? 'Windows 11' : 'Macintosh';
+    const presetPath = windows ? 'C:\\Presets\\video.epr' : 'preset';
     const timebase = 8475667200;
     const time = frame => ({ticks:String(frame*timebase)});
     const track = items => ({clips:Object.assign(items.map(c=>({
         name:c.name,start:time(c.start),end:time(c.end)
     })),{numItems:items.length})});
-    const rendered = [], files = new Set(['preset']);
+    const rendered = [], files = new Set([presetPath]);
     let batches = 0;
     const copy = {
         sequenceID:'temp',timebase,
@@ -56,6 +59,8 @@ function mockPremiere(failAt) {
         getInPointAsTime(){return time(this.start);},
         getOutPointAsTime(){return time(this.end);},
         exportAsMediaDirect(output,preset,mode){
+            assert.equal(preset, presetPath);
+            if (windows) assert.match(output, /^C:\\Exports\\/);
             rendered.push([this.start,this.end,mode]);
             files.add(output);
         }
@@ -75,7 +80,11 @@ function mockPremiere(failAt) {
     context.app = {project,encoder:{
         launchEncoder(){},
         encodeSequence(seq,output,preset,mode){
+            assert.equal(preset, presetPath);
+            if (windows) assert.match(output, /^C:\\Exports\\/);
             assert.equal(seq,copy);
+            // Simulate the opaque exception raised by native Adobe APIs.
+            if (failAt === 'native') throw Error('Unknown error exception');
             if(rendered.length===failAt) return '0';
             rendered.push([seq.start,seq.end,mode]);
             return String(rendered.length);
@@ -84,9 +93,11 @@ function mockPremiere(failAt) {
     }};
     const info = JSON.parse(context.ExportButton_timeline());
     assert.equal(info.name,source.name);
-    const jobs = context.timelineRanges(info.tracks[0],1).map((range,i)=>({...range,output:i+'.mp4'}));
+    const jobs = context.timelineRanges(info.tracks[0],1).map((range,i)=>({...range,
+        output:(windows ? 'C:/Exports/' : '')+i+'.mp4'}));
     return {rendered,run(direct,id='original'){
-        const result = JSON.parse(context.ExportButton_renderRanges(id,jobs,'preset',direct,false));
+        const result = JSON.parse(context.ExportButton_renderRanges(id,jobs,
+            windows ? 'C:/Presets/video.epr' : presetPath,direct,false));
         assert.equal(project.activeSequence,source);
         assert.equal(project.sequences.length,1);
         assert.equal(batches,direct || result.error ? 0 : 1);
@@ -94,6 +105,9 @@ function mockPremiere(failAt) {
     }};
 }
 for (const direct of [true,false]) {
+    test((direct?'Direct':'AME')+' normalizes Windows preset and output paths',()=>{
+        assert.deepEqual(mockPremiere(undefined,true).run(direct),{done:3});
+    });
     test((direct?'Direct':'AME')+' renders the full sequence over reference ranges only',()=>{
         const mock=mockPremiere();
         assert.deepEqual(mock.run(direct),{done:3});
@@ -104,6 +118,11 @@ test('queue failure cleans up the copy and reports partial progress',()=>{
     const result=mockPremiere(1).run(false);
     assert.equal(result.done,1);
     assert.match(result.error,/rejected/);
+});
+test('native queue exceptions identify the failing operation and file',()=>{
+    const result=mockPremiere('native').run(false);
+    assert.equal(result.done,0);
+    assert.match(result.error,/Queue file 1: 0.mp4: Error: Unknown error exception/);
 });
 test('stale preview cannot export a different active sequence',()=>{
     assert.match(mockPremiere().run(false,'other').error,/changed/);

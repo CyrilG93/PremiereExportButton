@@ -3,7 +3,7 @@
  * Handles export to Adobe Media Encoder
  *
  * @author CyrilG93
- * @version 1.3.3
+ * @version 1.3.4
  */
 
 /**
@@ -1114,19 +1114,27 @@ function ExportButton_copySequence(project, source) {
 
 // Keep all range changes on a temporary copy, including when a job fails.
 function ExportButton_renderRanges(id, jobs, preset, direct, panelPresetExists) {
-    var project = app.project, copy, result = {done: 0};
+    var project = app.project, copy, result = {done: 0}, stage = "Validate sequence";
     try {
         var source = project.activeSequence;
         if (!source || source.sequenceID !== id) throw Error("Active sequence changed. Reopen Advanced Export.");
+        // Adobe's Windows export APIs require native paths, just like normal export.
+        var isWindows = $.os.indexOf("Windows") !== -1;
+        preset = isWindows ? preset.replace(/\//g, "\\") : preset.replace(/\\/g, "/");
+        stage = "Validate preset";
         var access = ExportButton_validatePresetAccess(preset, panelPresetExists);
         if (!access.success) throw Error(access.error);
+        stage = "Launch Media Encoder";
         if (!direct) app.encoder.launchEncoder();
+        stage = "Duplicate sequence";
         copy = ExportButton_copySequence(project, source);
         var ticks = Number(copy.timebase);
         for (var i = 0; i < jobs.length; i++) {
             var job = jobs[i];
+            var output = isWindows ? job.output.replace(/\//g, "\\") : job.output.replace(/\\/g, "/");
+            stage = "Set range for file " + (i + 1);
             if (job.start < 0 || !(job.end > job.start)) throw Error("Invalid frame range.");
-            if (new File(job.output).exists) throw Error("File already exists: " + job.output);
+            if (new File(output).exists) throw Error("File already exists: " + output);
             // Set Out first so an old In cannot constrain an earlier range.
             copy.setInPoint(0);
             copy.setOutPoint(job.end * ticks / 254016000000);
@@ -1135,20 +1143,23 @@ function ExportButton_renderRanges(id, jobs, preset, direct, panelPresetExists) 
                 Math.round(Number(copy.getOutPointAsTime().ticks) / ticks) !== job.end) {
                 throw Error("Premiere did not accept the requested range for " + job.output);
             }
+            stage = (direct ? "Render" : "Queue") + " file " + (i + 1) + ": " + output;
             if (direct) {
-                copy.exportAsMediaDirect(job.output, preset, 1);
-                var file = new File(job.output);
+                copy.exportAsMediaDirect(output, preset, 1);
+                var file = new File(output);
                 if (!file.exists || !file.length) throw Error("Export failed or cancelled: " + job.output);
             } else {
                 // ENCODE_IN_TO_OUT captures the current cut for this queue entry.
-                var jobID = app.encoder.encodeSequence(copy, job.output, preset, 1, 0);
+                var jobID = app.encoder.encodeSequence(copy, output, preset, 1, 0);
                 if (!jobID || jobID === "0") throw Error("Media Encoder rejected " + job.output);
             }
             result.done++;
         }
+        stage = "Start Media Encoder batch";
         if (!direct) app.encoder.startBatch();
     } catch (e) {
-        result.error = String(e);
+        // Native Adobe exceptions can be generic; retain the failing operation and progress.
+        result.error = stage + ": " + String(e);
     } finally {
         if (copy) {
             try {
@@ -1166,6 +1177,8 @@ function ExportButton_renderRanges(id, jobs, preset, direct, panelPresetExists) 
 
 function ExportButton_rangeExtension(preset) {
     try {
+        // Match the native path passed to the actual export API on each platform.
+        preset = $.os.indexOf("Windows") !== -1 ? preset.replace(/\//g, "\\") : preset.replace(/\\/g, "/");
         return ExportButton_response({extension: String(app.project.activeSequence.getExportFileExtension(preset))});
     } catch (e) {
         return "{}";

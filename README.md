@@ -45,6 +45,8 @@ Use the **File naming** buttons to insert tokens at the cursor. For a sequence n
 
 Enable **Close after successful export or queue submission** to dismiss the dialog once Media Encoder accepts the whole batch or Premiere Direct finishes rendering. Errors keep the dialog open.
 
+If a batch fails, the dialog identifies the operation and, during export, the file concerned. If files were already queued, check Media Encoder before retrying to avoid duplicates.
+
 The dialog uses your usual export engine and starts with your video preset and destination. The ranges replace the usual In/Out setting for this batch. The extension works on a temporary sequence copy to preserve your original marks. Premiere may mark the project as modified. With Media Encoder, check the queue for rendering progress. Press **Esc** to close the dialog before starting.
 
 ## Settings
