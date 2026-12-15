@@ -18,12 +18,23 @@ function fileStem(name) {
     return /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(stem) ? '_' + stem : stem;
 }
 
-// Number each output and preserve files from previous batches.
-function planFiles(ranges, prefix, extension, exists) {
+// Migrate the original sequence, first clip and custom prefix choices.
+function savedPattern(saved) {
+    if (saved.pattern) return saved.pattern;
+    if (saved.naming === 'clip') return '{CLIP}_{VVV}';
+    if (saved.naming === 'custom' && saved.custom) return saved.custom + '_{VVV}';
+    return '{SEQ}_{VVV}';
+}
+
+// Reserve names within the batch too, including repeated clip names without numbers.
+function planFiles(ranges, pattern, sequence, extension, exists) {
+    const reserved = new Set();
+    const now = new Date();
     return ranges.map((range, index) => {
-        const base = fileStem(prefix || range.name) + '_' + String(index + 1).padStart(3, '0');
+        const base = fileStem(parseSuffixPattern(pattern, index + 1, sequence, range.name, now));
         let name = base + extension;
-        for (let v = 2; exists(name); v++) name = base + '_V' + v + extension;
+        for (let v = 2; reserved.has(name.toLowerCase()) || exists(name); v++) name = base + '_V' + v + extension;
+        reserved.add(name.toLowerCase());
         return { ...range, name };
     });
 }

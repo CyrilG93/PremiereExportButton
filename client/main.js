@@ -3,7 +3,7 @@
  * Handles UI interactions and export logic
  *
  * @author CyrilG93
- * @version 1.3.2
+ * @version 1.3.3
  */
 
 // Global CSInterface instance
@@ -11,7 +11,11 @@ var csInterface = new CSInterface();
 
 // UPDATE SYSTEM CONSTANTS
 const GITHUB_REPO = 'CyrilG93/PremiereExportButton';
-let CURRENT_VERSION = '1.3.2';
+let CURRENT_VERSION = '1.3.3';
+
+// The dialog acknowledges startup so a dropped CEP request can be retried once.
+const ADVANCED_ID = 'com.cyrilg93.exportbutton.advanced';
+const ADVANCED_READY = ADVANCED_ID + '.ready';
 
 // Storage keys
 var STORAGE_KEYS = {
@@ -784,11 +788,26 @@ function saveSettings() {
 function setupEventListeners() {
     // Export button
     const button = document.getElementById('export-btn');
-    // Read the click itself even if Premiere received the initial Shift keydown.
+    let retryTimer, shiftPressed = false;
+    csInterface.addEventListener(ADVANCED_READY, () => clearTimeout(retryTimer));
+    // Premiere can transfer focus between mouse down and click.
+    button.addEventListener('mousedown', event => {
+        shiftPressed = event.button === 0 && event.shiftKey;
+    });
     button.addEventListener('click', event => {
-        if (!event.shiftKey) return handleExport();
-        button.classList.remove('advanced-hover');
-        csInterface.requestOpenExtension('com.cyrilg93.exportbutton.advanced', '');
+        const advanced = event.shiftKey || (event.detail > 0 && shiftPressed);
+        shiftPressed = false;
+        if (!advanced) return handleExport();
+        clearTimeout(retryTimer);
+        // Let Premiere finish dispatching the click before opening the modal.
+        retryTimer = setTimeout(() => {
+            const started = Date.now();
+            retryTimer = setTimeout(() => {
+                // A suspended panel may resume only after the dialog closed.
+                if (Date.now() - started < 2000) csInterface.requestOpenExtension(ADVANCED_ID, '');
+            }, 900);
+            csInterface.requestOpenExtension(ADVANCED_ID, '');
+        }, 0);
     });
     const highlight = event => button.classList.toggle('advanced-hover', event.shiftKey);
     button.addEventListener('mousemove', highlight);
@@ -1500,28 +1519,23 @@ function determineOutputPath(sequenceName, presetPath, hasVideo, exportOptions) 
  *   {TIME} = current time (HH-MM)
  *   {SEQ}  = sequence name
  */
-function parseSuffixPattern(pattern, version, sequenceName) {
-    var now = new Date();
+function parseSuffixPattern(pattern, version, sequenceName, clipName, now = new Date()) {
     var dateStr = now.getFullYear() + '-' +
         String(now.getMonth() + 1).padStart(2, '0') + '-' +
         String(now.getDate()).padStart(2, '0');
     var timeStr = String(now.getHours()).padStart(2, '0') + '-' +
         String(now.getMinutes()).padStart(2, '0');
 
-    // Replace version tokens with appropriate padding
-    // Match {V}, {VV}, {VVV}, etc. (case insensitive)
-    var result = pattern.replace(/\{(V+)\}/gi, function (match, vChars) {
-        var padLength = vChars.length;
-        return String(version).padStart(padLength, '0');
+    // Expand once so literal tokens and dollar signs inside names remain intact.
+    return pattern.replace(/\{(V+|DATE|TIME|SEQ|CLIP)\}/gi, (match, token) => {
+        switch (token.toUpperCase()) {
+            case 'DATE': return dateStr;
+            case 'TIME': return timeStr;
+            case 'SEQ': return sequenceName;
+            case 'CLIP': return clipName === undefined ? match : clipName;
+            default: return String(version).padStart(token.length, '0');
+        }
     });
-
-    // Replace other tokens
-    result = result
-        .replace(/\{DATE\}/gi, dateStr)
-        .replace(/\{TIME\}/gi, timeStr)
-        .replace(/\{SEQ\}/gi, sequenceName);
-
-    return result;
 }
 
 /**

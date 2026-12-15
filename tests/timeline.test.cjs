@@ -4,7 +4,9 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
-const context = vm.createContext({JSON: undefined});
+const context = vm.createContext({JSON: undefined, require, CSInterface: function(){},
+    document:{getElementById:()=>null}});
+vm.runInContext(fs.readFileSync('client/main.js','utf8'),context);
 for (const file of ['client/ranges.js', 'host/host.jsx']) {
     vm.runInContext(fs.readFileSync(file, 'utf8'), context);
 }
@@ -19,11 +21,23 @@ test('touching cuts, exact gap threshold and empty tracks', () => {
     assert.equal(context.timelineRanges([{start:0,end:1},{start:2,end:3}],1).length,2);
 });
 test('portable file names, dots and existing exports', () => {
-    const jobs = context.planFiles(clips,'Demo: 4.0','.mov', name => name === 'Demo_ 4.0_001.mov');
+    const jobs = context.planFiles(clips,'{SEQ}_{VVV}','Demo: 4.0','.mov', name => name === 'Demo_ 4.0_001.mov');
     assert.equal(jobs[0].name, 'Demo_ 4.0_001_V2.mov');
     assert.equal(jobs[1].name, 'Demo_ 4.0_002.mov');
     assert.equal(context.fileStem('..'), 'Export');
-    assert.equal(context.planFiles(clips,'','.mov',()=>false)[0].name,'HyperDeck_001.mov');
+    assert.equal(context.planFiles(clips,'{CLIP}_{VVV}','','.mov',()=>false)[0].name,'HyperDeck_001.mov');
+});
+
+test('patterns support literal text, padding, dates and repeated names',()=>{
+    const names = pattern => Array.from(context.planFiles(clips,pattern,'Test','.mp4',()=>false),job=>job.name);
+    assert.deepEqual(names('{SEQ}_Video_{V}'),[1,2,3,4].map(n=>'Test_Video_'+n+'.mp4'));
+    assert.equal(names('{CLIP}_{VV}')[1],'HyperDeck_02.mp4');
+    assert.equal(names('{CLIP}')[1],'HyperDeck_V2.mp4');
+    assert.equal(context.parseSuffixPattern('{SEQ}_{DATE}_{TIME}_{VV}',101,'$&',null,new Date(2026,1,3,4,5)),
+        '$&_2026-02-03_04-05_101');
+    assert.equal(context.savedPattern({naming:'clip'}),'{CLIP}_{VVV}');
+    assert.equal(context.savedPattern({naming:'custom',custom:'Cut'}),'Cut_{VVV}');
+    assert.equal(context.savedPattern({}),'{SEQ}_{VVV}');
 });
 
 // Simulate a 29.97 fps sequence with an overlay across all three ranges.
@@ -105,12 +119,32 @@ test('Shift opens the dialog without starting a normal export',()=>{
         getElementById:id=>id==='export-btn'?button:{addEventListener(){}},
         querySelectorAll:()=>[],addEventListener(){}
     };
+    const timers = new Map();
+    function tick() {
+        for (const [id, fn] of [...timers]) {
+            timers.delete(id);
+            fn();
+        }
+    }
     const panel = vm.createContext({document,window:{addEventListener(){}},require,
-        CSInterface:function(){this.requestOpenExtension=id=>calls.push(id);}});
+        setTimeout(fn){timers.set(fn,fn);return fn;},clearTimeout(fn){timers.delete(fn);},
+        CSInterface:function(){
+            this.requestOpenExtension=id=>calls.push(id);
+            this.addEventListener=(name,fn)=>{handlers.ready=fn;};
+        }});
     vm.runInContext(fs.readFileSync('client/main.js','utf8'),panel);
     panel.handleExport=()=>calls.push('normal');
     panel.setupEventListeners();
     handlers.click({shiftKey:true});
+    tick();
+    handlers.ready();
+    tick();
     handlers.click({shiftKey:false});
-    assert.deepEqual(calls,['com.cyrilg93.exportbutton.advanced','normal']);
+    const id='com.cyrilg93.exportbutton.advanced';
+    assert.deepEqual(calls,[id,'normal']);
+    // A missed first request retries only once, even if Shift was lost during focus transfer.
+    handlers.mousedown({button:0,shiftKey:true});
+    handlers.click({shiftKey:false,detail:1});
+    tick();tick();tick();
+    assert.deepEqual(calls,[id,'normal',id,id]);
 });

@@ -35,10 +35,9 @@ function setPath(id, value) {
 // Render both the clip cuts and the resulting file boundaries on the same scale.
 function preview() {
     const clips = timeline.tracks[field('track').selectedIndex] || [];
-    const custom = field('naming').value === 'custom';
-    field('custom').hidden = field('custom').disabled = !custom;
     field('gap').disabled = field('individual').checked;
     const ranges = timelineRanges(clips, field('gap').disabled ? 0 : Number(field('gap').value));
+    updateSample();
     const graph = field('preview');
     graph.textContent = '';
     if (clips.length) {
@@ -68,7 +67,22 @@ function preview() {
     return ranges;
 }
 
+// Preview only the stem. Premiere determines the extension from the video preset.
+function updateSample() {
+    const clip = timeline.tracks[field('track').selectedIndex]?.[0];
+    const pattern = field('pattern').value.trim();
+    const name = clip && pattern ? fileStem(parseSuffixPattern(pattern, 1, timeline.name, clip.name)) : '';
+    field('sample').textContent = name ? 'Preview: ' + name : '';
+    field('sample').title = name;
+}
+
 async function startDialog() {
+    // A failed notification should never block the dialog itself.
+    try {
+        csInterface.dispatchEvent(new CSEvent(ADVANCED_READY, 'APPLICATION', 'PPRO', ADVANCED_ID));
+    } catch (error) {
+        console.warn(error);
+    }
     applyPremierePanelTheme();
     Persistence.init();
     timeline = await hostCall('timeline');
@@ -81,8 +95,8 @@ async function startDialog() {
         Math.max(0, timeline.tracks.findIndex(clips => clips.length));
     if (saved.individual) field('individual').checked = true;
     field('gap').value = saved.gap || 1;
-    field('naming').value = saved.naming || 'sequence';
-    field('custom').value = saved.custom || '';
+    field('pattern').value = savedPattern(saved);
+    field('autoClose').checked = !!saved.autoClose;
     field('folder').checked = !!saved.folder;
     field('remember').checked = saved.remember !== false;
     presetOverride = saved.preset;
@@ -124,12 +138,11 @@ async function submitBatch(event) {
     controls.disabled = field('run').disabled = field('cancel').disabled = true;
     try {
         const preset = field('preset').value;
-        const naming = field('naming').value;
-        const custom = field('custom').value.trim();
-        const prefix = naming === 'sequence' ? timeline.name : naming === 'custom' ? custom : '';
+        const pattern = field('pattern').value.trim();
+        const autoClose = field('autoClose').checked;
         let dir = field('destination').value;
         if (!preset || !dir || !path.isAbsolute(dir)) throw Error('Choose a video preset and destination.');
-        if (naming === 'custom' && !custom) throw Error('Enter a filename.');
+        if (!pattern) throw Error('Enter a naming pattern.');
         if (field('folder').checked) dir = path.join(dir, fileStem(timeline.name));
         const latest = await hostCall('timeline');
         if (JSON.stringify(latest) !== JSON.stringify(timeline)) throw Error('Timeline changed. Reopen Advanced Export.');
@@ -137,15 +150,18 @@ async function submitBatch(event) {
         const ext = /^\.?[a-z][a-z0-9]{1,8}$/i.test(info.extension || '') && !/undefined|null|false/i.test(info.extension)
             ? '.' + info.extension.replace(/^\./, '') : getExtensionFromPreset(preset, true);
         fs.mkdirSync(dir, {recursive: true});
-        const jobs = planFiles(ranges, prefix, ext, name => fs.existsSync(path.join(dir, name)))
+        const jobs = planFiles(ranges, pattern, timeline.name, ext, name => fs.existsSync(path.join(dir, name)))
             .map(({start, end, name}) => ({start, end, output: path.join(dir, name)}));
         const settings = field('remember').checked ? {
             track: field('track').selectedIndex, gap: field('gap').value, individual: field('individual').checked,
-            naming, custom, folder: field('folder').checked, preset: presetOverride, destination: folderOverride
+            pattern, autoClose, folder: field('folder').checked, preset: presetOverride, destination: folderOverride
         } : {remember: false};
         localStorage.setItem(settingsKey, JSON.stringify(settings));
         message(direct ? 'Rendering in Premiere…' : 'Sending to Media Encoder…');
         const result = await hostCall('renderRanges', timeline.id, jobs, preset, direct, panelCanAccessPreset(preset));
+        // Never dismiss a failure or a partial submission.
+        if (result.done !== jobs.length) throw Object.assign(Error('Incomplete batch.'), {done: result.done});
+        if (autoClose) return csInterface.closeExtension();
         message(result.done + (direct ? ' exported to ' : ' queued in Media Encoder for ') + dir);
         field('cancel').textContent = 'Done';
         field('run').hidden = true;
@@ -165,7 +181,15 @@ async function submitBatch(event) {
 }
 
 field('advanced').onsubmit = submitBatch;
-controls.oninput = preview;
+controls.oninput = event => event.target === field('pattern') ? updateSample() : preview();
+// Insert tokens at the caret or replace the selected part of the pattern.
+field('tokens').onclick = event => {
+    if (event.target.tagName !== 'BUTTON') return;
+    const input = field('pattern');
+    input.setRangeText(event.target.textContent, input.selectionStart, input.selectionEnd, 'end');
+    input.focus();
+    updateSample();
+};
 field('pickFolder').onclick = () => browse(true);
 field('pickPreset').onclick = () => browse(false);
 field('cancel').onclick = () => csInterface.closeExtension();

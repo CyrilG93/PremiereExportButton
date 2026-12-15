@@ -22,15 +22,24 @@
             <strong id="count"></strong>
             <p>All visible layers and the active audio mix are included.</p>
         </section>
-        <div class="row"><label for="naming">File naming</label><select id="naming">
-            <option value="sequence">Sequence name + 001</option>
-            <option value="clip">First clip name + 001</option>
-            <option value="custom">Custom name + 001</option>
-        </select><input id="custom" placeholder="Name" required hidden disabled></div>
+        <div class="row naming"><label for="pattern">File naming</label>
+            <input id="pattern" required spellcheck="false" placeholder="{SEQ}_Video_{V}" aria-describedby="sample">
+        </div>
+        <div id="tokens">
+            <button type="button" title="Sequence name">{SEQ}</button>
+            <button type="button" title="First clip name">{CLIP}</button>
+            <button type="button" title="1, 2, 3…">{V}</button>
+            <button type="button" title="01, 02, 03…">{VV}</button>
+            <button type="button" title="001, 002, 003…">{VVV}</button>
+            <button type="button" title="YYYY-MM-DD">{DATE}</button>
+            <button type="button" title="HH-MM">{TIME}</button>
+        </div>
+        <p id="sample"></p>
         <div class="row"><label for="preset">Video preset</label><input id="preset" readonly><button type="button" id="pickPreset">Browse</button></div>
         <div class="row"><label for="destination">Destination</label><input id="destination" readonly><button type="button" id="pickFolder">Browse</button></div>
         <label><input id="folder" type="checkbox"> Create sequence subfolder</label>
         <label><input id="remember" type="checkbox" checked> Remember settings</label>
+        <label class="close-option"><input id="autoClose" type="checkbox"> Close after successful export or queue submission</label>
     </fieldset>
     <p role="status" id="status">Reading active sequence…</p>
     <footer><button type="button" id="cancel">Cancel</button><button type="submit" id="run" disabled>Export</button></footer>

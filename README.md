@@ -39,7 +39,11 @@ A powerful CEP extension for quick, customizable exports via Adobe Media Encoder
 1. Choose a **reference video track**. It determines where files start and end. The export includes all visible layers, effects and the active audio mix, according to your video preset.
 2. Choose **Individual Clips** for one file per clip, or **Clip Groups** to combine touching clips. For example, four clips with only the middle two touching produce four individual files or three groups.
 3. Check the preview and file count. **Minimum gap** defaults to one empty frame. Shorter gaps than the threshold stay in the rendered group.
-4. Choose a filename, preset and destination. Files are numbered from `001`. Existing names get a version suffix. You can create a sequence subfolder and remember your choices for future batches.
+4. Choose a filename, preset and destination. By default, numbering starts at `001`. You can create a sequence subfolder and remember your choices for future batches.
+
+Use the **File naming** buttons to insert tokens at the cursor. For a sequence named `Test`, the pattern `{SEQ}_Video_{V}` produces `Test_Video_1`, `Test_Video_2` and so on. Use `{VV}` for 01 or `{VVV}` for 001. You can also insert the first clip name with `{CLIP}`, the date with `{DATE}` or the time with `{TIME}`. The preset supplies the extension. Repeated names get a version suffix.
+
+Enable **Close after successful export or queue submission** to dismiss the dialog once Media Encoder accepts the whole batch or Premiere Direct finishes rendering. Errors keep the dialog open.
 
 The dialog uses your usual export engine and starts with your video preset and destination. The ranges replace the usual In/Out setting for this batch. The extension works on a temporary sequence copy to preserve your original marks. Premiere may mark the project as modified. With Media Encoder, check the queue for rendering progress. Press **Esc** to close the dialog before starting.
 
