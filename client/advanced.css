@@ -1,0 +1,37 @@
+/* Keep the command row accessible on small displays. */
+body { overflow: auto; font-size: 13px; }
+form { padding: 20px; }
+header, footer, .row, .switch { display: flex; align-items: center; gap: 8px; }
+header { justify-content: space-between; }
+h1 { font-size: 19px; }
+#engine, #sequence, p { color: var(--text-muted); }
+#sequence { margin: 4px 0 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+fieldset { border: none; min-width: 0; }
+.row, section, .switch { margin-bottom: 14px; }
+.row label:first-child { width: 100px; }
+input, button, select, .switch label {
+    font: inherit; color: inherit; background: var(--bg-input);
+    border: 1px solid var(--border); border-radius: 6px; padding: 6px 9px;
+}
+.row input, select { flex: 1; min-width: 0; }
+#gap { flex: none; width: 62px; }
+button, .switch label { cursor: pointer; background: var(--bg-soft); }
+button:hover { background: var(--bg-hover); }
+:disabled { opacity: .55; cursor: default; }
+.switch { background: var(--bg-input); border-radius: 8px; padding: 3px; }
+.switch input { position: absolute; opacity: 0; }
+.switch label { flex: 1; text-align: center; background: transparent; border: 0; }
+.switch input:focus-visible + label { outline: 1px solid var(--accent); }
+.switch input:checked + label, #run { background: var(--accent); color: var(--button-primary-text); }
+section { padding: 12px; background: var(--bg-surface); border-radius: 8px; }
+#preview { height: 34px; background: var(--bg-input); position: relative; margin-bottom: 8px; }
+#preview span { position: absolute; height: 100%; background: #136987; border-right: 1px solid var(--bg-input); }
+#preview b { position: absolute; text-align: center; color: white; line-height: 34px; overflow: hidden; border-bottom: 3px solid #65d8ff; height: 100%; background: #268dec40; }
+#preview b:nth-of-type(even) { border-color: #bfabff; background: #996aff55; }
+section p { margin-top: 4px; font-size: 12px; }
+fieldset > label { margin-right: 14px; }
+input[type=checkbox] { vertical-align: middle; }
+#status { margin: 12px 0; min-height: 30px; overflow-wrap: anywhere; user-select: text; }
+#status.error { color: #ee795f; }
+footer { justify-content: flex-end; }
+footer button { min-width: 86px; }

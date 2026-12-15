@@ -3,7 +3,7 @@
  * Dark theme compatible with Premiere Pro UI
  *
  * @author CyrilG93
- * @version 1.3.1
+ * @version 1.3.2
  */
 
 :root {
@@ -598,4 +598,10 @@ body[data-layout="compact"][data-compact-controls="below"] .controls-row {
     padding: 1px 4px;
     border-radius: 3px;
     border: 1px solid var(--border);
+}
+
+/* Shift reveals the alternate action even in a compact panel. */
+.export-button.advanced-hover {
+    background: linear-gradient(145deg, #9163ec, #6243bc);
+    box-shadow: inset 0 0 0 2px #cbb7ff;
 }

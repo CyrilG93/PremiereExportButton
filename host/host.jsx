@@ -3,7 +3,7 @@
  * Handles export to Adobe Media Encoder
  *
  * @author CyrilG93
- * @version 1.3.0
+ * @version 1.3.2
  */
 
 /**
@@ -1054,5 +1054,120 @@ function ExportButton_exportDirectInPremiere(outputPath, presetPath, useInOut, p
             success: false,
             error: errorDetails
         });
+    }
+}
+
+// Some CEP sessions start without JSON. Serialize the plain data returned to the dialog.
+function ExportButton_response(value) {
+    if (typeof JSON !== "undefined" && JSON.stringify) return JSON.stringify(value);
+    if (typeof value === "string") {
+        return '"' + value.replace(/["\\\x00-\x1f]/g, function (c) {
+            return "\\u" + ("000" + c.charCodeAt(0).toString(16)).slice(-4);
+        }) + '"';
+    }
+    if (value === null || typeof value !== "object") return String(value);
+    var parts = [], key;
+    if (value instanceof Array) {
+        for (var i = 0; i < value.length; i++) parts.push(ExportButton_response(value[i]));
+        return "[" + parts.join(",") + "]";
+    }
+    for (key in value) {
+        if (value.hasOwnProperty(key)) parts.push(ExportButton_response(key) + ":" + ExportButton_response(value[key]));
+    }
+    return "{" + parts.join(",") + "}";
+}
+
+// Only inspect video clip boundaries. The encoder receives the complete sequence.
+function ExportButton_timeline() {
+    try {
+        var seq = app.project.activeSequence;
+        if (!seq) throw Error("Open a sequence first.");
+        var tracks = [], ticks = Number(seq.timebase);
+        for (var i = 0; i < seq.videoTracks.numTracks; i++) {
+            var clips = seq.videoTracks[i].clips, items = [];
+            for (var j = 0; j < clips.numItems; j++) {
+                var clip = clips[j];
+                items.push({name: String(clip.name), start: Math.round(Number(clip.start.ticks) / ticks),
+                    end: Math.round(Number(clip.end.ticks) / ticks)});
+            }
+            tracks.push(items);
+        }
+        return ExportButton_response({id: seq.sequenceID, name: String(seq.name), tracks: tracks,
+            timebase: ticks, project: String(app.project.path || "")});
+    } catch (e) {
+        return ExportButton_response({error: String(e)});
+    }
+}
+
+// Identify the new copy by ID, never by its name or by the active tab.
+function ExportButton_copySequence(project, source) {
+    var before = {}, i, copies = [];
+    for (i = 0; i < project.sequences.numSequences; i++) before[project.sequences[i].sequenceID] = true;
+    if (!source.clone()) throw Error("Premiere could not duplicate this sequence.");
+    for (i = 0; i < project.sequences.numSequences; i++) {
+        var seq = project.sequences[i];
+        if (!before[seq.sequenceID]) copies.push(seq);
+    }
+    if (copies.length !== 1) throw Error("Cannot identify the temporary sequence. Check your Project panel.");
+    return copies[0];
+}
+
+// Keep all range changes on a temporary copy, including when a job fails.
+function ExportButton_renderRanges(id, jobs, preset, direct, panelPresetExists) {
+    var project = app.project, copy, result = {done: 0};
+    try {
+        var source = project.activeSequence;
+        if (!source || source.sequenceID !== id) throw Error("Active sequence changed. Reopen Advanced Export.");
+        var access = ExportButton_validatePresetAccess(preset, panelPresetExists);
+        if (!access.success) throw Error(access.error);
+        if (!direct) app.encoder.launchEncoder();
+        copy = ExportButton_copySequence(project, source);
+        var ticks = Number(copy.timebase);
+        for (var i = 0; i < jobs.length; i++) {
+            var job = jobs[i];
+            if (job.start < 0 || !(job.end > job.start)) throw Error("Invalid frame range.");
+            if (new File(job.output).exists) throw Error("File already exists: " + job.output);
+            // Set Out first so an old In cannot constrain an earlier range.
+            copy.setInPoint(0);
+            copy.setOutPoint(job.end * ticks / 254016000000);
+            copy.setInPoint(job.start * ticks / 254016000000);
+            if (Math.round(Number(copy.getInPointAsTime().ticks) / ticks) !== job.start ||
+                Math.round(Number(copy.getOutPointAsTime().ticks) / ticks) !== job.end) {
+                throw Error("Premiere did not accept the requested range for " + job.output);
+            }
+            if (direct) {
+                copy.exportAsMediaDirect(job.output, preset, 1);
+                var file = new File(job.output);
+                if (!file.exists || !file.length) throw Error("Export failed or cancelled: " + job.output);
+            } else {
+                // ENCODE_IN_TO_OUT captures the current cut for this queue entry.
+                var jobID = app.encoder.encodeSequence(copy, job.output, preset, 1, 0);
+                if (!jobID || jobID === "0") throw Error("Media Encoder rejected " + job.output);
+            }
+            result.done++;
+        }
+        if (!direct) app.encoder.startBatch();
+    } catch (e) {
+        result.error = String(e);
+    } finally {
+        if (copy) {
+            try {
+                if (!project.deleteSequence(copy)) {
+                    result.error = (result.error || "") + " Check the temporary copy in the Project panel.";
+                }
+                if (!project.activeSequence || project.activeSequence.sequenceID !== id) project.openSequence(id);
+            } catch (cleanup) {
+                result.error = (result.error || "") + " " + String(cleanup);
+            }
+        }
+    }
+    return ExportButton_response(result);
+}
+
+function ExportButton_rangeExtension(preset) {
+    try {
+        return ExportButton_response({extension: String(app.project.activeSequence.getExportFileExtension(preset))});
+    } catch (e) {
+        return "{}";
     }
 }

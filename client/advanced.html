@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Advanced Export</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="advanced.css">
+</head>
+<body>
+<form id="advanced">
+    <header><h1>Timeline Clips</h1><span id="engine"></span></header>
+    <div id="sequence"></div>
+    <fieldset disabled>
+        <div class="switch">
+            <input id="individual" name="mode" type="radio"><label for="individual">Individual Clips</label>
+            <input id="groups" name="mode" type="radio" checked><label for="groups">Clip Groups</label>
+        </div>
+        <div class="row"><label for="track">Reference track</label><select id="track"></select>
+            <label for="gap">Minimum gap</label><input id="gap" type="number" min="1" step="1" value="1" required> frames</div>
+        <section>
+            <div id="preview"></div>
+            <strong id="count"></strong>
+            <p>All visible layers and the active audio mix are included.</p>
+        </section>
+        <div class="row"><label for="naming">File naming</label><select id="naming">
+            <option value="sequence">Sequence name + 001</option>
+            <option value="clip">First clip name + 001</option>
+            <option value="custom">Custom name + 001</option>
+        </select><input id="custom" placeholder="Name" required hidden disabled></div>
+        <div class="row"><label for="preset">Video preset</label><input id="preset" readonly><button type="button" id="pickPreset">Browse</button></div>
+        <div class="row"><label for="destination">Destination</label><input id="destination" readonly><button type="button" id="pickFolder">Browse</button></div>
+        <label><input id="folder" type="checkbox"> Create sequence subfolder</label>
+        <label><input id="remember" type="checkbox" checked> Remember settings</label>
+    </fieldset>
+    <p role="status" id="status">Reading active sequence…</p>
+    <footer><button type="button" id="cancel">Cancel</button><button type="submit" id="run" disabled>Export</button></footer>
+</form>
+<script src="CSInterface.js"></script>
+<script src="main.js"></script>
+<script src="ranges.js"></script>
+<script src="advanced.js"></script>
+</body></html>

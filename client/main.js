@@ -3,7 +3,7 @@
  * Handles UI interactions and export logic
  *
  * @author CyrilG93
- * @version 1.3.1
+ * @version 1.3.2
  */
 
 // Global CSInterface instance
@@ -11,7 +11,7 @@ var csInterface = new CSInterface();
 
 // UPDATE SYSTEM CONSTANTS
 const GITHUB_REPO = 'CyrilG93/PremiereExportButton';
-let CURRENT_VERSION = '1.3.1';
+let CURRENT_VERSION = '1.3.2';
 
 // Storage keys
 var STORAGE_KEYS = {
@@ -783,7 +783,18 @@ function saveSettings() {
  */
 function setupEventListeners() {
     // Export button
-    document.getElementById('export-btn').addEventListener('click', handleExport);
+    const button = document.getElementById('export-btn');
+    // Read the click itself even if Premiere received the initial Shift keydown.
+    button.addEventListener('click', event => {
+        if (!event.shiftKey) return handleExport();
+        button.classList.remove('advanced-hover');
+        csInterface.requestOpenExtension('com.cyrilg93.exportbutton.advanced', '');
+    });
+    const highlight = event => button.classList.toggle('advanced-hover', event.shiftKey);
+    button.addEventListener('mousemove', highlight);
+    window.addEventListener('keydown', highlight);
+    window.addEventListener('keyup', highlight);
+    window.addEventListener('blur', () => button.classList.remove('advanced-hover'));
 
     // Download checkbox
     document.getElementById('download-checkbox').addEventListener('change', function () {
@@ -1035,6 +1046,19 @@ function setupResponsivePanelLayout() {
     handleResize();
 }
 
+// Both CEP windows use the same video preset fallback.
+function setDefaultPresets(isWindows) {
+    if (isWindows) {
+        // Windows default preset paths
+        defaultPresets.video = 'C:\\Program Files\\Adobe\\Adobe Media Encoder 2025\\MediaIO\\systempresets\\58444341_4d584658\\YouTube 1080p Full HD.epr';
+        defaultPresets.audio = 'C:\\Program Files\\Adobe\\Adobe Media Encoder 2025\\MediaIO\\systempresets\\41494646_41494646\\WAV 48kHz 16 bit.epr';
+    } else {
+        // macOS default preset paths
+        defaultPresets.video = '/Applications/Adobe Media Encoder 2025/Adobe Media Encoder 2025.app/Contents/MediaIO/systempresets/58444341_4d584658/YouTube 1080p Full HD.epr';
+        defaultPresets.audio = '/Applications/Adobe Media Encoder 2025/Adobe Media Encoder 2025.app/Contents/MediaIO/systempresets/41494646_41494646/WAV 48kHz 16 bit.epr';
+    }
+}
+
 /**
  * Get system information from ExtendScript
  */
@@ -1042,15 +1066,7 @@ function getSystemInfo() {
     csInterface.evalScript('ExportButton_getSystemInfo()', function (result) {
         try {
             var info = JSON.parse(result);
-            if (info.isWindows) {
-                // Windows default preset paths
-                defaultPresets.video = 'C:\\Program Files\\Adobe\\Adobe Media Encoder 2025\\MediaIO\\systempresets\\58444341_4d584658\\YouTube 1080p Full HD.epr';
-                defaultPresets.audio = 'C:\\Program Files\\Adobe\\Adobe Media Encoder 2025\\MediaIO\\systempresets\\41494646_41494646\\WAV 48kHz 16 bit.epr';
-            } else {
-                // macOS default preset paths
-                defaultPresets.video = '/Applications/Adobe Media Encoder 2025/Adobe Media Encoder 2025.app/Contents/MediaIO/systempresets/58444341_4d584658/YouTube 1080p Full HD.epr';
-                defaultPresets.audio = '/Applications/Adobe Media Encoder 2025/Adobe Media Encoder 2025.app/Contents/MediaIO/systempresets/41494646_41494646/WAV 48kHz 16 bit.epr';
-            }
+            setDefaultPresets(info.isWindows);
 
             // Set defaults if no presets are saved
             if (!Persistence.get(STORAGE_KEYS.VIDEO_PRESET)) {
@@ -1810,5 +1826,5 @@ function showExportFeedback(type) {
     }, 1100);
 }
 
-// Initialize when DOM is ready
-document.addEventListener('DOMContentLoaded', init);
+// The dialog shares theme, settings and preset helpers with the compact panel.
+if (document.getElementById('export-btn')) document.addEventListener('DOMContentLoaded', init);
